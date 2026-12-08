@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets & environment
+.env
+.streamlit/secrets.toml
+
+# Local runtime databases & cache
+data/navya_satya.db
+*.db-journal
+*.db-wal
+
+# OS
+.DS_Store
+Thumbs.db
