@@ -1,6 +1,6 @@
 """Navya Satya — Dashboard Pemantauan & Deteksi Dini Kebakaran Hutan (Karhutla).
 
-Samsung Innovation Campus Batch 8 · Selection Phase 3 (IoT + Scikit-learn + Multi-Provider LLM).
+Samsung Innovation Campus Batch 8 · Selection Phase 3 (IoT + Scikit-learn + NVIDIA NIM).
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from __future__ import annotations
 import streamlit as st
 
 from src.config import (
+    ALERT_CLASSES,
     DEFAULT_MQTT_HOST,
     DEFAULT_MQTT_PORT,
     DEFAULT_MQTT_TOPIC_DATA,
@@ -16,7 +17,7 @@ from src.config import (
 )
 from src.database import clear_telemetry
 from src.iot_client import IoTBridge, SERIAL_AVAILABLE, list_serial_ports
-from src.styles import BRAND_MARK_SVG, inject_global_styles, render_html
+from src.styles import BRAND_MARK_SVG, ICONS, inject_global_styles, render_html
 from src.views.assistant import render_assistant_view
 from src.views.model_ml import render_model_ml_view
 from src.views.monitor import render_monitor_view
@@ -44,7 +45,7 @@ def _render_sidebar(bridge: IoTBridge) -> tuple[str, str, bool]:
                 {BRAND_MARK_SVG}
                 <div>
                     <div class="ns-brand-title">Navya Satya</div>
-                    <div class="ns-brand-sub">Deteksi Karhutla</div>
+                    <div class="ns-brand-sub">Karhutla IoT · AI Workspace</div>
                 </div>
             </div>
             """
@@ -67,8 +68,28 @@ def _render_sidebar(bridge: IoTBridge) -> tuple[str, str, bool]:
                     st.rerun()
         page = st.session_state["active_page"]
 
+        latest = snap["latest"]
+        if latest and latest.prediction and not snap["is_waiting"] and latest.prediction.class_id >= 1:
+            spec = ALERT_CLASSES[latest.prediction.class_id]
+            render_html(
+                f"""
+                <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:11px 13px;margin-top:12px;">
+                    <div style="font-size:0.84rem;font-weight:700;color:#1D4ED8;display:flex;align-items:center;gap:6px;">
+                        <span class="ns-dot" style="background:#2563EB;"></span>
+                        STATUS: {spec.short_code}
+                    </div>
+                    <div style="font-size:0.79rem;font-weight:600;color:#0F172A;margin-top:4px;">
+                        Suhu {latest.temperature_c:.1f}°C · Gas {int(round(latest.gas_adc))} ADC
+                    </div>
+                    <a href="tel:113" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:0.81rem;font-weight:700;color:#2563EB;text-decoration:none;">
+                        {ICONS['phone']} Hubungi Damkar (113)
+                    </a>
+                </div>
+                """
+            )
+
         st.markdown(
-            '<div style="font-size:0.78rem;font-weight:500;color:#52525B;margin:16px 0 6px 0;">Koneksi IoT</div>',
+            '<div style="font-size:0.82rem;font-weight:700;color:#475569;margin:18px 0 6px 2px;">Sumber Koneksi Sensor</div>',
             unsafe_allow_html=True,
         )
         source_mode = st.selectbox(
@@ -91,10 +112,7 @@ def _render_sidebar(bridge: IoTBridge) -> tuple[str, str, bool]:
                 topic_pred = st.text_input("Topic Prediksi", value=snap["mqtt_topic_pred"] or DEFAULT_MQTT_TOPIC_PRED)
                 if "mqtt_auto_pub" not in st.session_state:
                     st.session_state["mqtt_auto_pub"] = True
-                auto_pub = st.checkbox(
-                    "Auto-kirim PRED ke ESP32",
-                    key="mqtt_auto_pub",
-                )
+                auto_pub = st.checkbox("Auto-kirim PRED ke ESP32", key="mqtt_auto_pub")
                 bridge.auto_publish_pred = bool(auto_pub)
 
                 if not snap["mqtt_connected"]:
@@ -142,19 +160,18 @@ def _render_sidebar(bridge: IoTBridge) -> tuple[str, str, bool]:
                 if snap["serial_error"]:
                     st.caption(f"Kendala Serial: {snap['serial_error']}")
 
-        # Ringkasan status koneksi & refresh
-        mqtt_dot = "#1E6B47" if snap["mqtt_connected"] else "#71717A"
-        ser_dot = "#1E6B47" if snap["serial_connected"] else "#71717A"
+        mqtt_dot = "#2563EB" if snap["mqtt_connected"] else "#94A3B8"
+        ser_dot = "#2563EB" if snap["serial_connected"] else "#94A3B8"
         render_html(
             f"""
             <div class="ns-side-box">
                 <div class="ns-side-row">
                     <span>MQTT</span>
-                    <span class="ns-side-val"><span class="ns-dot" style="background:{mqtt_dot};margin-right:5px;"></span>{snap['mqtt_status']}</span>
+                    <span class="ns-side-val"><span class="ns-dot" style="background:{mqtt_dot};margin-right:6px;"></span>{snap['mqtt_status']}</span>
                 </div>
                 <div class="ns-side-row">
                     <span>Serial</span>
-                    <span class="ns-side-val"><span class="ns-dot" style="background:{ser_dot};margin-right:5px;"></span>{snap['serial_status']}</span>
+                    <span class="ns-side-val"><span class="ns-dot" style="background:{ser_dot};margin-right:6px;"></span>{snap['serial_status']}</span>
                 </div>
                 <div class="ns-side-row">
                     <span>Kirim PRED</span>
@@ -165,7 +182,7 @@ def _render_sidebar(bridge: IoTBridge) -> tuple[str, str, bool]:
         )
 
         auto_refresh = st.toggle(
-            "Auto-refresh 2d",
+            "Auto-refresh 2 detik",
             value=True,
             help="Muat ulang pembacaan sensor tiap 2 detik.",
         )
